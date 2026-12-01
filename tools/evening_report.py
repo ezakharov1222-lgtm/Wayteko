@@ -24,8 +24,8 @@ f = lambda s: f"{s[8:10]}.{s[5:7]}"
 fd = lambda s: f"{WD[dt.date.fromisoformat(s).weekday()]} {f(s)}"
 cut = lambda s, n: (s if len(s) <= n else s[:n - 1].rstrip(" ,.;") + "…")
 names = {c["_id"]: c.get("name", "") for c in cl}
-RANK = {"hot": 0, "dealer": 1, "warm": 2, "cold": 3}
-ICON = {"hot": "🔥", "warm": "🌤", "cold": "❄", "dealer": "✅"}
+RANK = {"hot": 0, "dealer": 1, "subdealer": 1, "warm": 2, "cold": 3}
+ICON = {"hot": "🔥", "warm": "🌤", "cold": "❄", "dealer": "✅", "subdealer": "🤝"}
 work = [c for c in cl if c.get("temp") not in ("branch", "refused")]
 
 def last(c):
@@ -45,7 +45,7 @@ touched = [c for c in cl if any((t or {}).get("d") == TS for t in c.get("touches
 ntouch = sum(1 for c in cl for t in c.get("touches") or [] if (t or {}).get("d") == TS)
 over = sorted([c for c in work if c.get("next") and c["next"] < TS], key=lambda c: (c["next"], RANK.get(c.get("temp"), 9)))
 tom = sorted([c for c in work if c.get("next") == TM], key=lambda c: (RANK.get(c.get("temp"), 9), c.get("name", "")))
-tom_main = [c for c in tom if c.get("temp") in ("hot", "dealer")]; tom_sec = [c for c in tom if c not in tom_main]
+tom_main = [c for c in tom if c.get("temp") in ("hot", "dealer", "subdealer")]; tom_sec = [c for c in tom if c not in tom_main]
 week = sorted([c for c in work if c.get("next") and TM < c["next"] <= W7], key=lambda c: (c["next"], RANK.get(c.get("temp"), 9)))
 meets = []
 for c in cl:
@@ -54,7 +54,7 @@ for c in cl:
             meets.append((m["d"], m.get("t") or "", c, m))
 meets.sort(key=lambda x: (x[0], x[1]))
 m_soon = [x for x in meets if (dt.date.fromisoformat(x[0]) - D).days <= 3]; m_late = [x for x in meets if x not in m_soon]
-cnt = {k: sum(1 for c in work if c.get("temp") == k) for k in ("hot", "warm", "cold", "dealer")}
+cnt = {k: sum(1 for c in work if c.get("temp") == k) for k in ("hot", "warm", "cold", "dealer", "subdealer")}
 
 P = {"urgent": 0, "high": 1}
 PI = {"urgent": "🔴", "high": "🟠"}
@@ -88,7 +88,7 @@ if t_urg: s1.append((f"Срочные задачи не закрыты ({len(t_u
 secs.append(("1. Срочно — сделать в первую очередь", "#c0392b", s1 or [("", ["Срочного нет: просроченных созвонов, близких встреч и срочных задач нет."])]))
 
 s2 = []
-if tom_main: s2.append((f"Основные — горячие и дилеры ({len(tom_main)})", more(tom_main, 10, cline)))
+if tom_main: s2.append((f"Основные — горячие, дилеры и субдилеры ({len(tom_main)})", more(tom_main, 10, cline)))
 if tom_sec: s2.append((f"Второстепенные — тёплые и холодные ({len(tom_sec)})", more(tom_sec, 10, cline)))
 secs.append((f"2. Созвоны на завтра, {fd(TM)} — всего {len(tom)}", "#d35400", s2 or [("", ["Созвонов на завтра нет."])]))
 
@@ -102,7 +102,7 @@ secs.append((f"3. Мои задачи — сегодня выполнено {len
 s4 = []
 if m_late: s4.append((f"Встречи ({len(m_late)})", [mline(x) for x in m_late]))
 if week:
-    hot = [c for c in week if c.get("temp") in ("hot", "dealer")]
+    hot = [c for c in week if c.get("temp") in ("hot", "dealer", "subdealer")]
     s4.append((f"Созвоны на неделю ({len(week)}, из них горячих {len(hot)})",
                more(week, 8, lambda c: f"{f(c['next'])} {ICON.get(c.get('temp'), '')} {c.get('name', '')}")))
 secs.append(("4. Дальше на неделе — второстепенное", "#7f8c8d", s4 or [("", ["Встреч и созвонов на неделю пока не назначено."])]))
@@ -115,7 +115,7 @@ for k, lbl in (("added", "новых"), ("changed", "изменено"), ("delet
 s5.append(("Из приложения", ["; ".join(ch)] if S else ["данных из приложения нет"]))
 secs.append(("5. Итог дня", "#7f8c8d", s5))
 
-kpi = f"В работе {len(work)} · 🔥 {cnt['hot']} · 🌤 {cnt['warm']} · ❄ {cnt['cold']} · дилеров {cnt['dealer']} из 25 · просрочено {len(over)} · завтра {len(tom)} · задач на завтра {len(t_tom)}"
+kpi = f"В работе {len(work)} · 🔥 {cnt['hot']} · 🌤 {cnt['warm']} · ❄ {cnt['cold']} · дилеров {cnt['dealer']} из 25 · субдилеров {cnt['subdealer']} · просрочено {len(over)} · завтра {len(tom)} · задач на завтра {len(t_tom)}"
 title = f"Отчёт WAYTEKO за {D:%d.%m.%Y}"
 
 # ---- текст
