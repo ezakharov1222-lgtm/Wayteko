@@ -115,7 +115,7 @@ for k, lbl in (("added", "новых"), ("changed", "изменено"), ("delet
 s5.append(("Из приложения", ["; ".join(ch)] if S else ["данных из приложения нет"]))
 secs.append(("5. Итог дня", "#7f8c8d", s5))
 
-kpi = f"В работе {len(work)} · 🔥 {cnt['hot']} · 🌤 {cnt['warm']} · ❄ {cnt['cold']} · дилеров {cnt['dealer']} из 25 · субдилеров {cnt['subdealer']} · просрочено {len(over)} · завтра {len(tom)} · задач на завтра {len(t_tom)}"
+kpi = f"В работе {len(work)} · 🔥 {cnt['hot']} · 🌤 {cnt['warm']} · ❄ {cnt['cold']} · дилеров {cnt['dealer']} из 25 · субдилеров {cnt['subdealer']} из 60 · просрочено {len(over)} · завтра {len(tom)} · задач на завтра {len(t_tom)}"
 title = f"Отчёт WAYTEKO за {D:%d.%m.%Y}"
 
 # ---- текст
