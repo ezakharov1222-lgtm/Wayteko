@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 APP, ADV = "data/app.enc.json", "data/advice.enc.json"
 ROLES = {"sales", "lawyer", "marketing", "finance", "logistics"}
-ACTIVE = {"hot", "warm", "cold", "dealer"}
+ACTIVE = {"hot", "warm", "cold", "dealer", "subdealer"}
 MAXLEN = 80
 # analysis: score (целое 0–100, экспертная оценка, не вероятность), trend, risk, situation, obstacle, step, goal, question, avoid, when (строки до 300 символов).
 pw = os.environ.get("WAYTEKO_PW") or sys.exit("нет WAYTEKO_PW")
