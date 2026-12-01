@@ -82,7 +82,7 @@ h2.sec .n{font-family:var(--body);font-size:13px;color:var(--muted);font-weight:
 .pill.plan{background:var(--steel-soft);color:var(--steel)}
 .pill.none{background:var(--surface-2);color:var(--muted);border:1px dashed var(--line)}
 .temp{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
-.t-hot{color:var(--hot)}.t-warm{color:var(--warm)}.t-cold{color:var(--cold)}.t-dealer{color:var(--dealer)}.t-branch,.t-refused{color:var(--arch)}
+.t-hot{color:var(--hot)}.t-warm{color:var(--warm)}.t-cold{color:var(--cold)}.t-dealer{color:var(--dealer)}.t-subdealer{color:var(--cold)}.t-branch,.t-refused{color:var(--arch)}
 .meta{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 14px}
 .last{background:var(--last-bg);border-radius:8px;padding:8px 10px;font-size:14px}
 .last small{display:block;color:var(--green);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
@@ -92,7 +92,7 @@ h2.sec .n{font-family:var(--body);font-size:13px;color:var(--muted);font-weight:
 .actions .lbl{font-size:12px;color:var(--muted);margin-right:2px}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:18px;color:var(--muted);text-align:center}
 /* воронка */
-.board{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
 .col{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:8px;display:grid;align-content:start;gap:6px;min-width:0}
 .col h3{margin:2px 4px 6px;font-size:14px;display:flex;justify-content:space-between}
 .mini{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:grid;gap:4px;text-align:left;width:100%}
@@ -217,7 +217,7 @@ nav.tabs button[aria-selected="true"] .tbadge{color:var(--surface)}
 .notice b{display:block}.notice .muted{font-size:12px}.notice button{margin-left:auto;flex:0 0 auto}
 .guest .temps button{pointer-events:none}.guest .temps button[aria-pressed="false"]{display:none}
 @media (max-width:640px){
-  .board{grid-template-columns:repeat(4,82%)}
+  .board{grid-template-columns:repeat(5,82%)}
   .kv{grid-template-columns:90px 1fr auto}
   .grid2{grid-template-columns:1fr}
 }
@@ -250,9 +250,9 @@ nav.tabs button[aria-selected="true"] .tbadge{color:var(--surface)}
 (() => {
 const TEMPS = {
   hot:{l:"🔥 Горячий",c:"t-hot"}, warm:{l:"🌤 Тёплый",c:"t-warm"}, cold:{l:"❄ Холодный",c:"t-cold"},
-  dealer:{l:"✅ Дилер",c:"t-dealer"}, branch:{l:"↪ Филиал",c:"t-branch"}, refused:{l:"⛔ Отказ",c:"t-refused"}
+  dealer:{l:"✅ Дилер",c:"t-dealer"}, subdealer:{l:"🤝 Субдилер",c:"t-subdealer"}, branch:{l:"↪ Филиал",c:"t-branch"}, refused:{l:"⛔ Отказ",c:"t-refused"}
 };
-const ACTIVE = ["hot","warm","cold","dealer"];
+const ACTIVE = ["hot","warm","cold","dealer","subdealer"];
 const GOAL = 25;
 const RULES = [
   [["не потянут"],"Предложить работу через филиал / ГЛОБАЛТРЕЙД"],
@@ -285,6 +285,7 @@ const fmtW = s => { if(!s) return ""; const d = new Date(s+"T12:00:00"); return 
 // ---------- логика клиента
 function lastTouch(c){ const t = (c.touches||[]).filter(x => x && x.t); return t.length ? t[t.length-1] : (c.intro ? {d:"",t:"Знакомство: "+c.intro} : null); }
 function recFor(c, text){
+  if(c.temp==="subdealer") return "Поддержка субдилера: ассортимент, условия поставки, следующий заказ";
   if(c.temp==="dealer") return "Поддержка дилера: остатки, подсортировка со склада в НСК, следующий заказ";
   if(c.temp==="branch"||c.temp==="refused") return "";
   const s = (text ?? (lastTouch(c)?.t || "")).toLowerCase();
@@ -1122,7 +1123,7 @@ async function exportBackup(){
   const data = {app:"WAYTEKO", version:1, exported:new Date().toISOString(), clients, tasks: getTasks()};
   if(await giveFile(`WAYTEKO_копия_${stamp()}.json`, "application/json", JSON.stringify(data, null, 1))){ setMeta({lastBackup: todayIso()}); toast("Резервная копия сохранена"); render(); }
 }
-const TEMP_TXT = {hot:"Горячий", warm:"Тёплый", cold:"Холодный", dealer:"Дилер", branch:"Филиал", refused:"Отказ"};
+const TEMP_TXT = {hot:"Горячий", warm:"Тёплый", cold:"Холодный", dealer:"Дилер", subdealer:"Субдилер", branch:"Филиал", refused:"Отказ"};
 const dRu = s => s ? s.split("-").reverse().join(".") : "";
 async function exportCsv(){
   const n = Math.max(6, ...clients.map(c => (c.touches||[]).filter(t => t && t.t).length));
@@ -1232,7 +1233,8 @@ function render(){
     <button class="stat yellow" data-go="today" type="button"><b>${today.length}</b><span>Сегодня</span></button>
     <button class="stat" data-go="today" type="button"><b>${week.length}</b><span>На 7 дней</span></button>
     <button class="stat" data-go="board" type="button"><b>${clients.filter(c=>c.temp==="hot").length}</b><span>Горячих</span></button>
-    <button class="stat" data-go="board" type="button"><b>${clients.filter(c=>c.temp==="dealer").length} / ${GOAL}</b><span>Дилеров</span></button>`;
+    <button class="stat" data-go="board" type="button"><b>${clients.filter(c=>c.temp==="dealer").length} / ${GOAL}</b><span>Дилеров</span></button>
+    <button class="stat" data-go="all" data-gft="subdealer" type="button"><b>${clients.filter(c=>c.temp==="subdealer").length}</b><span>Субдилеры</span></button>`;
   if(!loaded){ view.innerHTML = `<div class="empty">Загружаю клиентов…</div>`; return; }
   const m = getMeta(), bn = $("#banner"), since = m.lastBackup ? diffDays(todayIso(), m.lastBackup) : null;
   if(clients.length && !m.lastSync && (since===null || since>=7)){ bn.hidden = false; bn.className = "banner";
@@ -1447,7 +1449,9 @@ function archCard(c){
     <div class="actions">${meetBtn(c)}<span class="lbl">Вернуть в работу:</span>
       <button class="btn small t-hot" data-temp="hot" data-id="${c.id}" type="button">🔥</button>
       <button class="btn small t-warm" data-temp="warm" data-id="${c.id}" type="button">🌤 Тёплый</button>
-      <button class="btn small t-cold" data-temp="cold" data-id="${c.id}" type="button">❄ Холодный</button></div></article>`;
+      <button class="btn small t-cold" data-temp="cold" data-id="${c.id}" type="button">❄ Холодный</button>
+      <button class="btn small t-dealer" data-temp="dealer" data-id="${c.id}" type="button">✅ Дилер</button>
+      <button class="btn small t-subdealer" data-temp="subdealer" data-id="${c.id}" type="button">🤝 Субдилер</button></div></article>`;
 }
 function renderAnalysis(){
   if(!isOwner()) return "";
