@@ -34,7 +34,7 @@ if not schedule or schedule.startswith("40"):
             note = clean(last.get("t") or c.get("intro") or "Нет записи")
             date = clean(last.get("d"))
             plan = clean(c.get("plan") or "Уточнить статус и согласовать следующий шаг (рекомендация)")
-            icon = {"hot":"🔥","warm":"🌤️","cold":"❄️","dealer":"✅"}.get(c.get("temp"),"")
+            icon = {"hot":"🔥","warm":"🌤️","cold":"❄️","dealer":"✅","subdealer":"🤝"}.get(c.get("temp"),"")
             parts.append(f'<p style="margin:10px 0"><b>{icon} {clean(c.get("name"))} — {clean(c.get("fio"))}</b> · {clean(c.get("phone"))}<br>Последнее касание {date}: {note}<br><b>Что сделать:</b> {plan}</p>')
         return "".join(parts)
     overdue = [c for c in due if c["next"] < iso]
