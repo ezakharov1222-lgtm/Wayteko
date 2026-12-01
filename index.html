@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>
-html{-webkit-text-size-adjust:100%;color-scheme:light}
+html{-webkit-text-size-adjust:100%;color-scheme:light;overscroll-behavior-y:contain}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font-size:14px}
 img{max-width:100%}
@@ -400,7 +400,7 @@ function mergeSnapshot(list){
 }
 const fmtStamp = s => { if(!s) return ""; const d = new Date(s); return `${d.getDate()} ${MON[d.getMonth()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 let syncBusy = false;
-async function syncNow(pwTry, manual){
+async function syncNow(pwTry, manual, deferExtras=false){
   if(syncBusy) return; syncBusy = true;
   try {
     if(isGuest() && !pwTry){ await guestSync(getPw(), manual, false); return; }
@@ -425,7 +425,7 @@ async function syncNow(pwTry, manual){
       else if(!m.lastSync) toast(`Загружено клиентов: ${clients.length}`);
     } else if(manual) toast("Данные уже свежие");
     render();
-  } finally { syncBusy = false; if(isDirty()) scheduleUpload(); if(isOwner() && getPw()){ syncShared(); startShare(); syncAdvice(); } if(isEditor() && getPw()) startEditor(); }
+  } finally { syncBusy = false; if(isDirty()) scheduleUpload(); if(isOwner() && getPw()){ if(!deferExtras){ syncShared(); syncAdvice(); } startShare(); } if(isEditor() && getPw()) startEditor(); }
 }
 
 // ---------- отправка из приложения в репозиторий (приложение — главный источник)
@@ -532,15 +532,15 @@ async function syncShared(manual){
     const ed = await pullEditors().catch(() => 0);
     if(ed){ saveLocalOnly(); setMeta({rev: (getMeta().rev || 0) + 1}); scheduleUpload(); render(); toast(`Изменения от редакторов: ${ed}`); }
     const sh = await fetchShared();
-    if(!sh){ if(manual) toast("Других устройств пока нет"); return; }
-    if(sh.updated === getMeta().sharedSeen){ if(manual) toast("Все устройства синхронизированы"); return; }
+    if(!sh){ if(manual) toast("Других устройств пока нет"); return false; }
+    if(sh.updated === getMeta().sharedSeen){ if(manual) toast("Все устройства синхронизированы"); return true; }
     const res = mergeShared(sh);
     setMeta({sharedSeen: sh.updated, sharedAt: new Date().toISOString()});
     if(res.changed){ saveLocalOnly(); toast("Обновлено с другого вашего устройства"); }
     else if(manual) toast("Все устройства синхронизированы");
     if(res.localAhead){ setMeta({rev: (getMeta().rev || 0) + 1}); scheduleUpload(); }
-    render(); renderGuestPill(); if(activeGuests().length) checkGuest();
-  } catch(e){ if(manual) toast(e && e.message === "token" ? "Токен не подходит" : "Нет связи с другими устройствами"); }
+    render(); renderGuestPill(); if(activeGuests().length) checkGuest(); return true;
+  } catch(e){ if(manual) toast(e && e.message === "token" ? "Токен не подходит" : "Нет связи с другими устройствами"); return false; }
   finally { shareBusy = false; }
 }
 // ---------- совет эксперта: data/advice.enc.json (пишет Claude после каждого касания), только владельцу
@@ -552,13 +552,13 @@ async function syncAdvice(){
   try {
     const tok = getGh(), h = tok ? {...ghHeaders(tok), Accept: "application/vnd.github.raw"} : {Accept: "application/vnd.github.raw"};
     const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${APATH}?ref=main&t=${Date.now()}`, {headers: h, cache: "no-store"});
-    if(!r.ok) return;
+    if(!r.ok) return false;
     const a = JSON.parse(new TextDecoder().decode(await openBox(await r.json(), getPw())));
     let old = null; try { old = JSON.parse(localStorage.getItem(ADVLS) || "null"); } catch(e){}
-    if(old && old.updated === a.updated) return;
+    if(old && old.updated === a.updated) return true;
     try { localStorage.setItem(ADVLS, JSON.stringify(a)); } catch(e){}
-    ADVICE = a.items || {}; if(!openId || openId !== "data") { if(openId) renderPanel(); else render(); }
-  } catch(e){} finally { advBusy = false; }
+    ADVICE = a.items || {}; if(!openId || openId !== "data") { if(openId) renderPanel(); else render(); } return true;
+  } catch(e){ return false; } finally { advBusy = false; }
 }
 function startShare(){
   if(shareTimer || !isOwner()) return;
@@ -1699,6 +1699,44 @@ if("serviceWorker" in navigator) window.addEventListener("load", () => {
     document.addEventListener("visibilitychange", () => { if(!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});
 });
+
+let pullRefreshBusy=false, pullStart=null, pullDistance=0;
+const pullIndicator=document.createElement("div");
+pullIndicator.setAttribute("role","status");
+pullIndicator.style.cssText="position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:10000;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:24px;padding:10px 16px;box-shadow:0 3px 14px #0003;pointer-events:none;white-space:nowrap";
+pullIndicator.hidden=true; document.body.appendChild(pullIndicator);
+function pullLabel(t){pullIndicator.textContent=t;pullIndicator.hidden=false;}
+async function refreshFromSwipe(){
+  if(pullRefreshBusy) return;
+  if(syncBusy || shareBusy || advBusy || upBusy){toast("Синхронизация уже выполняется");return;}
+  if(!getPw() || syncState.needPw){toast("Сначала войдите в приложение");return;}
+  pullRefreshBusy=true;pullLabel("↻ Обновляю данные…");
+  try{
+    await syncNow(null,false,true);
+    let ok=syncState.status==="ok" && !syncState.needPw;
+    if(isOwner() && getPw()){
+      const results=await Promise.all([syncShared(false),syncAdvice()]);
+      ok=ok && results.every(x=>x===true);
+    }
+    toast(ok?"Данные сверены и обновлены":"Не всё удалось обновить — сохранённые данные доступны");
+  }catch(e){toast("Не удалось обновить — сохранённые данные доступны");}
+  finally{pullRefreshBusy=false;pullIndicator.hidden=true;}
+}
+document.addEventListener("touchstart",e=>{
+  pullStart=null;pullDistance=0;
+  if(pullRefreshBusy || openId || !loaded || syncState.needPw || window.scrollY>2 || e.touches.length!==1 || e.target.closest("input,textarea,select,[contenteditable],.board"))return;
+  pullStart={x:e.touches[0].clientX,y:e.touches[0].clientY};
+},{passive:true});
+document.addEventListener("touchmove",e=>{
+  if(!pullStart || e.touches.length!==1)return;
+  const dx=e.touches[0].clientX-pullStart.x,dy=e.touches[0].clientY-pullStart.y;
+  if(dy<0 || Math.abs(dx)>Math.max(15,dy)){pullStart=null;pullIndicator.hidden=true;return;}
+  if(dy>12 && window.scrollY<=2){if(e.cancelable)e.preventDefault();pullDistance=dy;pullLabel(dy>=80?"Отпустите для обновления":"↓ Потяните для обновления");}
+},{passive:false});
+document.addEventListener("touchend",()=>{if(!pullStart)return;const ready=pullDistance>=80;pullStart=null;pullDistance=0;pullIndicator.hidden=true;if(ready)refreshFromSwipe();},{passive:true});
+document.addEventListener("touchcancel",()=>{pullStart=null;pullDistance=0;if(!pullRefreshBusy)pullIndicator.hidden=true;},{passive:true});
+window.addEventListener("online",()=>{if(!document.hidden && !openId && getPw())refreshFromSwipe();});
+
 document.addEventListener("visibilitychange", () => {
   if(document.hidden){ if(isGuest()) beat("off"); return; }
   if(!openId) render(); syncNow(); if(isGuest() || isEditor()) beat("on"); else if(isOwner()){ checkGuest(); syncShared(); syncAdvice(); } });
