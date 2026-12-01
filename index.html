@@ -254,6 +254,7 @@ const TEMPS = {
 };
 const ACTIVE = ["hot","warm","cold","dealer","subdealer"];
 const GOAL = 25;
+const SUBDEALER_GOAL = 60;
 const RULES = [
   [["не потянут"],"Предложить работу через филиал / ГЛОБАЛТРЕЙД"],
   [["не дозвон","на дозвон","не берет","не берёт","не отвечает","не дойти","недозвон"],"Не дозвонились: написать в мессенджер или на почту и перезвонить в другое время"],
@@ -1231,10 +1232,9 @@ function render(){
     <button class="stat all" data-go="all" data-gft="work" aria-pressed="${tab==="all" && filterTemp==="work"}" title="Клиенты в работе, без филиалов и отказов" type="button"><b>${act.length}</b><span>Все клиенты</span></button>
     <button class="stat red" data-go="today" type="button"><b>${over.length}</b><span>Просрочено</span></button>
     <button class="stat yellow" data-go="today" type="button"><b>${today.length}</b><span>Сегодня</span></button>
-    <button class="stat" data-go="today" type="button"><b>${week.length}</b><span>На 7 дней</span></button>
     <button class="stat" data-go="board" type="button"><b>${clients.filter(c=>c.temp==="hot").length}</b><span>Горячих</span></button>
     <button class="stat" data-go="board" type="button"><b>${clients.filter(c=>c.temp==="dealer").length} / ${GOAL}</b><span>Дилеров</span></button>
-    <button class="stat" data-go="all" data-gft="subdealer" type="button"><b>${clients.filter(c=>c.temp==="subdealer").length}</b><span>Субдилеры</span></button>`;
+    <button class="stat" data-go="all" data-gft="subdealer" type="button"><b>${clients.filter(c=>c.temp==="subdealer").length} / ${SUBDEALER_GOAL}</b><span>Субдилеров</span></button>`;
   if(!loaded){ view.innerHTML = `<div class="empty">Загружаю клиентов…</div>`; return; }
   const m = getMeta(), bn = $("#banner"), since = m.lastBackup ? diffDays(todayIso(), m.lastBackup) : null;
   if(clients.length && !m.lastSync && (since===null || since>=7)){ bn.hidden = false; bn.className = "banner";
