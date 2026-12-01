@@ -30,13 +30,19 @@ jobs:
           ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
           ollama pull qwen2.5:3b
-      - name: Generate and send PDF with verified cached analysis
+      - name: Generate and send PDF with concise local AI analysis
         env:
           WAYTEKO_PW: ${{ secrets.WAYTEKO_PW }}
           WAYTEKO_SMTP_PASSWORD: ${{ secrets.WAYTEKO_SMTP_PASSWORD }}
           SCHEDULE: ${{ github.event.schedule }}
           MONTH_REISSUE: ${{ github.event_name == 'push' && '1' || '0' }}
         run: python tools/period_reports.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: WAYTEKO-PDF
+          path: report-output/*.pdf
+          if-no-files-found: warn
 
 # Test updated ABC funnel and KPI delivery
 
