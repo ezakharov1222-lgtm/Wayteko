@@ -109,7 +109,7 @@ def render(app,start,end,analyses):
         if not history:
             t=str(c.get("intro") or "").lower()
             intent=bool(re.search(positive,t) and not re.search(negative,t))
-        special={"branch":"ФИЛИАЛЫ","dealer":"ДЕЙСТВУЮЩИЕ ДИЛЕРЫ","refused":"ОТКАЗЫ"}
+        special={"branch":"ФИЛИАЛЫ","dealer":"ДЕЙСТВУЮЩИЕ ДИЛЕРЫ","subdealer":"СУБДИЛЕРЫ","refused":"ОТКАЗЫ"}
         if status not in special:
             overdue+=int(bool(c.get("next") and str(c["next"])[:10]<str(end)))
             signing+=int(pending)
