@@ -13,7 +13,7 @@ for p in sorted(glob.glob(os.path.join(src_dir, "*.json"))):
     d["_id"] = os.path.basename(p)[:-5]
     docs.append(d)
 docs.sort(key=lambda d: (d.get("created", ""), d["_id"]))
-TEMP = {"hot": "🔥 Горячий", "warm": "🌤 Тёплый", "cold": "❄ Холодный", "dealer": "✅ Дилер", "branch": "↪ Филиал", "refused": "⛔ Отказ"}
+TEMP = {"hot": "🔥 Горячий", "warm": "🌤 Тёплый", "cold": "❄ Холодный", "dealer": "✅ Дилер", "subdealer": "🤝 Субдилер", "branch": "↪ Филиал", "refused": "⛔ Отказ"}
 def dd(s):
     try: return dt.date.fromisoformat(s) if s else None
     except Exception: return s
@@ -50,8 +50,8 @@ for r, d in enumerate(docs, 2):
         x.alignment = Alignment(wrap_text=True, vertical="top")
         if isinstance(v, dt.date): x.number_format = "d-mmm"
         if temp == "hot": x.fill = PatternFill("solid", fgColor="00B0F0")
-        elif temp == "dealer": x.fill = PatternFill("solid", fgColor="A9D08E")
-        if c == NEXT and temp not in ("hot", "dealer"): x.fill = PatternFill("solid", fgColor="FFFF00")
+        elif temp in ("dealer", "subdealer"): x.fill = PatternFill("solid", fgColor="A9D08E")
+        if c == NEXT and temp not in ("hot", "dealer", "subdealer"): x.fill = PatternFill("solid", fgColor="FFFF00")
     # последний итог — зелёным
     if touches:
         c = 12 + 2 * len(touches)
