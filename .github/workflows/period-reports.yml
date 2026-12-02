@@ -29,7 +29,10 @@ jobs:
           curl -fsSL https://ollama.com/install.sh | sh
           ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull qwen2.5:3b
+          ollama list
+          python -c 'import json,urllib.request; r=urllib.request.Request("http://127.0.0.1:11434/api/generate",data=json.dumps({"model":"qwen2.5:3b","prompt":"Return OK","stream":False,"options":{"num_predict":16}}).encode(),headers={"Content-Type":"application/json"}); assert json.load(urllib.request.urlopen(r,timeout=420)).get("response"); print("Local AI inference verified")'
       - name: Generate and send PDF with concise local AI analysis
         env:
           WAYTEKO_PW: ${{ secrets.WAYTEKO_PW }}
